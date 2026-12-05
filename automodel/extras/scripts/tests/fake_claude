@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Fake `claude -p` for launcher tests. FAKE_MODE: ok | limit (first $FAKE_LIMITS calls hit a usage limit) | phased
+# (an attempt's first session "submits a job": STATE.md + a running countdown read by the test's job_state.sh hook)
+# | stuck (every session ends without collecting its finished jobs) | tokenlimit (sessions whose CLAUDE_CODE_OAUTH_TOKEN
+# is in FAKE_BAD hit a limit, the first FAKE_LIMITS times). FAKE_TOKENS: file receiving the token of each call.
+# | hang (never returns). FAKE_ARGS: file receiving the arguments of the last call; FAKE_PROMPTS: one line per call.
+p=$2
+[ -n "${FAKE_ARGS:-}" ] && printf '%s\n' "$@" > "$FAKE_ARGS"
+[ -n "${FAKE_PROMPTS:-}" ] && echo "$p" | tr "\n" " " >> "$FAKE_PROMPTS" && echo >> "$FAKE_PROMPTS"
+[ -n "${FAKE_TOKENS:-}" ] && echo "${CLAUDE_CODE_OAUTH_TOKEN:-none}" >> "$FAKE_TOKENS"
+[ "${FAKE_MODE:-ok}" = hang ] && { sleep 3188; exit 0; }
+if [ "${FAKE_MODE:-ok}" = tokenlimit ]; then     # sessions run with a token listed in FAKE_BAD hit a weekly limit
+  case " ${FAKE_BAD:-} " in *" ${CLAUDE_CODE_OAUTH_TOKEN:-none} "*)
+    c=${FAKE_COUNTER:?}; n=$(cat "$c" 2>/dev/null || echo 0); echo $((n+1)) > "$c"
+    [ "$n" -lt "${FAKE_LIMITS:-1000}" ] && { echo "You've hit your weekly limit · resets 6am (Europe/London)"; exit 1; } ;;
+  esac
+  sleep "${FAKE_SLEEP:-0}"
+fi
+if [ "${FAKE_MODE:-ok}" = limit ]; then
+  c=${FAKE_COUNTER:?}; n=$(cat "$c" 2>/dev/null || echo 0); echo $((n+1)) > "$c"
+  [ "$n" -lt "${FAKE_LIMITS:-0}" ] && { echo "API Error: You've hit your 5-hour limit · resets 6pm (error type rate_limit, HTTP 429)" >&2; exit 1; }
+fi
+a=$(echo "$p" | grep -oE 'in [^ ,]+/attempt_[0-9]+' | head -1 | cut -c4-)
+if [ -n "$a" ]; then
+  mkdir -p "$a"
+  [ "${FAKE_MODE:-ok}" = stuck ] && { echo "collection failed" > "$a/STATE.md"; echo stuck; exit 0; }
+  if [ "${FAKE_MODE:-ok}" = phased ] && [ ! -f "$a/STATE.md" ]; then echo "job submitted" > "$a/STATE.md"; echo 2 > "$a/.running"; echo submitted; exit 0; fi
+  echo '{"status":"ok"}' > "$a/result.json"
+else
+  d=$(echo "$p" | grep -oE 'attempts in [^ ]+ are' | cut -d' ' -f3); echo summary > "$d/summary.md"
+fi
+echo done; exit 0
