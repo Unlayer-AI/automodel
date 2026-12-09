@@ -16,6 +16,8 @@ Program a first, intentionally simple model in a `model.X` file (`X` = `.py`, `.
 
 - Accept parameters as an explicit function argument with reasonable defaults — this makes it easy for the optimization routine to sweep parameter values without changing the call signature.
 - Implement companion file(s) to train/calibrate and evaluate the model.
+- **Refit an inherited model first.** If the search will modify an existing model whose parameter values came from elsewhere (a published or stored calibration), refit those parameters with this routine on this training data and use the refitted model as the baseline. Otherwise a modification can win simply by absorbing a poor calibration, and that gain will be credited to structure.
+- **Score what you ship.** If the model will be used through a different path from the one it is fitted on (other inputs, preprocessing, numerical approximations or an upstream model), fit and evaluate through the deployment path, or show once that the two give the same score. A mismatch found only after the search devalues every result obtained before it.
 
 ### 2. End-to-end test via sub-agent
 **Use a sub-agent** to run the full pipeline on a small data subset:
@@ -30,6 +32,7 @@ Verify:
 - Model produces plausible outputs (outputs in expected range, no NaNs or infinities)
 - Optimization problem is well-posed (convergence achieved, metrics not degenerate)
 - Run-time and memory usage are compatible with the iterative loop planned in Phase 3
+- Every building block the user put in scope (operators, primitives, inputs) runs once through the pipeline. If one is broken, fix it or tell the user; never drop it from the search silently.
 
 If the model fails to converge, diagnose and fix before proceeding.
 

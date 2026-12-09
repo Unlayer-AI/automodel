@@ -24,21 +24,23 @@ Read `CONTEXT.md` to restore context. Then:
 For each meta-iteration `m = 1 … M`:
 
 ### 1. Spawn sub-agents
-Launch **S sub-agents in parallel**. Each agent writes exclusively within its own `meta_m/agent_s/` directory to avoid file conflicts.
+Launch **S sub-agents in parallel**. Each agent writes exclusively within its own `meta_m/agent_s/` directory to avoid file conflicts. When directions differ in difficulty or the user has a usage budget, recommend a model and effort per direction (`extras/planning.md` §2).
 
 Provide each sub-agent with:
 
-- If `m = 1`, the baseline model file; if `m > 1`, the best model from `meta_(m-1)/agent_s` + respective evaluation results;
-- A distinct hypothesis or search direction (ensure agents don't duplicate effort);
+- If `m = 1`, the baseline model file; if `m > 1`, the seed chosen at the review (usually the best model overall, not only the agent's own lineage; another valid model where a distinct family is worth pursuing) + its evaluation results;
+- The current diagnosis of the seed: where it fits worst and, where known, which inputs predict that error;
+- A distinct hypothesis or search direction (ensure agents don't duplicate effort); consider leaving one agent free to choose its own direction from the diagnosis;
+- Access to the earlier meta-iterations' results of all agents, with permission to import their components;
 - Any relevant material from the skill's `references/` folder, and the **same** evaluation protocol/script — train on `train.X`, evaluate on both `train.X` and `validation.X` (or what applies, e.g. cross-validation), log all metrics — so results are comparable across agents;
-- The instruction to **run each fit and evaluation to completion and write its results before returning** — do not background a long job and end the turn, which leaves work unharvested and processes orphaned.
+- The instruction to **run each fit and evaluation to completion and write its results before returning** — do not background a long job and end the turn, which leaves work unharvested and processes orphaned. (Where fits outlive a session, use `extras/long_runs.md` instead.)
 
 ### 2. Sub-agent inner loop (I iterations each)
 Each sub-agent, for `i = 1 … I`:
 
 1. Plan a *structural* modification to the model — at the level of equations or code functions (e.g. new terms, different functional form, changed layers), based on the previous attempt's evaluation results, in particular where it fits worst (residual structure, worst region/subgroup);
 2. Implement the modified model in `meta_m/agent_s/attempt_i/model.X`, making sure that it is commented in a clear and complete way, to document your planned choices;
-3. Train/calibrate on `train.X` using the optimization routine;
+3. Train/calibrate on `train.X` using the optimization routine, and record the fit's stop reason: a fit stopped by its iteration cap is not yet a negative result;
 4. Evaluate with the shared protocol; store results in `meta_m/agent_s/attempt_i/evaluation.md`;
 5. Proceed to next iteration.
 
@@ -47,8 +49,10 @@ Once all S agents complete their I iterations:
 
 - Discard any agent that returned without complete written results (crashed, wrote NaNs, or left a job unfinished) as a dead lineage — do not compare it — and clean up any orphaned processes it left behind;
 - Review each surviving agent's `evaluation.md` to shortlist the best-performing models across all attempts and agents;
-- Re-evaluate the shortlist yourself through the common evaluation protocol before declaring a winner: sub-agent point estimates from differing fit settings are not directly comparable, and small metric gaps may be within run-to-run noise (see `TIPS.md` for making this quantitative);
+- Re-evaluate the shortlist yourself through the common evaluation protocol before declaring a winner: sub-agent point estimates from differing fit settings are not directly comparable, and small metric gaps may be within run-to-run noise (see `TIPS.md` for making this quantitative). Refit each shortlisted model from its optimum and from fresh starts, flag fits that have not converged, and treat gaps smaller than the score's variation as ties. Among tied models keep the simplest: the more candidates have been compared on the same data, the more the best score flatters its model, especially when data are few. Count as parameters every number chosen with the data, whether fitted or set by hand, so that a model does not look simpler by fixing fitted values in its code;
 - Identify which structural changes improved performance and which didn't;
+- Where components are compatible, recombine: put components from different agents into one model (or, where the model allows, combine two models before scoring) and evaluate the combinations, since gains found in different directions often add;
+- Before each stop-or-continue decision with the user, and where a flexible fit of the residuals is feasible, check the headroom: fit a flexible model of the inputs, out of sample, to the best model's residuals. The selection-score gain it achieves estimates what further structure could still recover, and where. Small headroom argues for stopping; large headroom says where to aim next;
 - Formulate hypotheses for the next meta-iteration; ensure next-iteration agent prompts cover non-overlapping search directions.
 
 ### 4. Context dump (each meta-iteration)
@@ -64,7 +68,8 @@ Update `CONTEXT.md`:
 Present:
 
 - Plots of training and validation performance of the best model found at each meta-iteration;
-- Summary of structural changes that drove improvements.
+- Summary of structural changes that drove improvements;
+- The latest headroom estimate, and what another meta-iteration would cost.
 
 Ask the user:
 

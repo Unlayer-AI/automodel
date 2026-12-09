@@ -72,9 +72,9 @@ flowchart LR
     F -->|User satisfied| G[Final holdout evaluation]
 ```
 
-During iteration, a meta-agent assigns distinct hypotheses to parallel inner agents. Each inner agent makes sequential structural changes, trains or calibrates each candidate, and evaluates it on the training and validation sets. The meta-agent then compares results, records what worked, and chooses the next search directions.
+During iteration, a meta-agent assigns distinct hypotheses to parallel inner agents. Each inner agent makes sequential structural changes, trains or calibrates each candidate, and evaluates it on the training and validation sets. The meta-agent then refits the most promising candidates from fresh starts, treats differences within the noise of the scores as ties and keeps the simplest, recombines compatible components, and chooses the next search directions.
 
-The held-back test set is used only in the final phase.
+The held-back test set is used only in the final phase, under delivery and claim rules recorded before the check; the delivered structure is then refitted on all the data.
 
 ## 🧭 Phases
 
@@ -83,9 +83,9 @@ The skill is organized into four sequential phases. The agent uses each recipe's
 | Phase | What happens | Entry signal |
 |---|---|---|
 | **1 - [Setup](automodel/assets/phases/1_setup.md)** | Confirm the goal and terminology, prepare data splits, define metrics, and set up parameter optimization. | No `CONTEXT.md` exists in the project root |
-| **2 - [Baseline Model](automodel/assets/phases/2_baseline_model.md)** | Implement a simple parameterized baseline, test the full pipeline with a sub-agent, and verify that its outputs are plausible. | Set up work done and recorded in `CONTEXT.md` |
+| **2 - [Baseline Model](automodel/assets/phases/2_baseline_model.md)** | Implement a simple parameterized baseline (refitting an inherited model first), test the full pipeline with a sub-agent, and verify that its outputs are plausible. | Set up work done and recorded in `CONTEXT.md` |
 | **3 - [Iterate](automodel/assets/phases/3_iterate.md)** | Choose the loop parameters, explore structural modifications with parallel inner agents, review the results, and repeat as needed. | `CONTEXT.md` exists and the end-to-end pipeline is verified for the baseline model (resume from the highest existing `meta_*/` directory) |
-| **4 - [Finalize](automodel/assets/phases/4_finalize.md)** | Evaluate the best model on the held-out test set, decide whether to return to iteration or accept it, and record the outcome. | User is satisfied with validation performance and `CONTEXT.md` points to the best model |
+| **4 - [Finalize](automodel/assets/phases/4_finalize.md)** | Evaluate the best model and the baseline on the held-out test set under rules recorded beforehand, decide whether to return to iteration or deliver it (refitted on all the data), and record the outcome. | User is satisfied with validation performance and `CONTEXT.md` points to the best model |
 
 The agent is asked to read only the YAML frontmatter of a phase file to confirm the right phase before loading the full recipe.
 
@@ -131,6 +131,12 @@ automodel/
       2_baseline_model.md     # Baseline and end-to-end pipeline check
       3_iterate.md            # Meta/inner-agent structural search
       4_finalize.md           # Holdout test evaluation and final decision
+  extras/                     # Optional material, read only when a search needs it
+    checks.md                 # Further checks when a wrong result would be costly
+    planning.md               # Budgets, and model and effort per search direction
+    long_runs.md              # Long, unattended and cluster runs
+    adapters/                 # Notes for Claude Code, Codex and Slurm clusters
+    scripts/                  # Worker launcher, status and usage reports, with tests
   references/                 # Optional domain papers, code, and other resources
   scripts/
     read_phases.sh            # Read phase frontmatter with bash/zsh
