@@ -24,7 +24,7 @@ Read `CONTEXT.md` to restore context. Then:
 For each meta-iteration `m = 1 … M`:
 
 ### 1. Spawn sub-agents
-Launch **S sub-agents in parallel**. Each agent writes exclusively within its own `meta_m/agent_s/` directory to avoid file conflicts.
+Launch **S sub-agents in parallel**. Each agent writes exclusively within its own `meta_m/agent_s/` directory to avoid file conflicts. When directions differ in difficulty or the user has a usage budget, recommend a model and effort per direction (`extras/planning.md` §2).
 
 Provide each sub-agent with:
 
